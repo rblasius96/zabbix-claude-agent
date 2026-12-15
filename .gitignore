@@ -1,0 +1,13 @@
+# Segredos: token do Zabbix, senhas do banco
+.env
+
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# Gerado em tempo de execução (caminhos locais)
+mcp.json
+
+# Propostas e auditoria de alterações: contém dados reais do Zabbix
+changes/

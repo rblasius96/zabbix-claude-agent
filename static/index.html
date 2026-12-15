@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente Zabbix · Claude</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js" integrity="sha384-SJ+I3dJg+sJEce9OVHQmvC9rdBsK1s2PWpTgyRszuNqNkiAqsN0HivO/4vjD7EE9" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js" integrity="sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV" crossorigin="anonymous"></script>
+<style>
+:root{--acc:#d97757;--ok:#3fb950;--warn:#e3a33b;--bad:#e5534b;
+  --s0:#97aab3;--s1:#7499ff;--s2:#ffc859;--s3:#ffa059;--s4:#e97659;--s5:#e45959}
+[data-theme=dark]{--bg:#0f1419;--panel:#151b22;--panel2:#1b232c;--hover:#222c37;--line:#26303b;--text:#e6e9ec;--muted:#8a96a3;--code:#11161b}
+[data-theme=light]{--bg:#f6f7f9;--panel:#ffffff;--panel2:#f0f2f5;--hover:#e8ebef;--line:#dde1e6;--text:#1c2128;--muted:#64707d;--code:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;overflow:hidden}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px}
+.muted{color:var(--muted);font-size:12px}
+
+/* ---------- barra lateral ---------- */
+aside{width:280px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;transition:margin .2s}
+body.nosb aside{margin-left:-280px}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;font-weight:600}
+.brand .logo{width:28px;height:28px;border-radius:7px;background:var(--acc);display:grid;place-items:center;color:#fff;font-size:15px}
+.newbtn{margin:4px 12px 8px;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);text-align:left}
+.newbtn:hover{border-color:var(--acc)}
+.sbscroll{flex:1;overflow:auto;padding:0 8px 8px}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 6px 6px;display:flex;justify-content:space-between;align-items:center}
+.conv{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+.conv:hover{background:var(--hover)} .conv.on{background:var(--hover);box-shadow:inset 2px 0 var(--acc)}
+.conv span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.conv .x{visibility:hidden;border:0;background:none;color:var(--muted);padding:0 4px} .conv:hover .x{visibility:visible}
+.qfil{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 4px 6px}
+.qfil input{grid-column:1/3} .qfil input,.qfil select{padding:5px 7px;font-size:12px}
+.qbtn{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;background:none;color:var(--text);border-radius:6px;font-size:13px;text-align:left}
+.qbtn:hover{background:var(--hover)} .qbtn i{font-style:normal;width:18px;text-align:center}
+.zero{font-size:10px;color:var(--ok);border:1px solid var(--ok);border-radius:8px;padding:0 5px;text-transform:none;letter-spacing:0}
+.sbfoot{border-top:1px solid var(--line);padding:10px 12px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:var(--muted)}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
+
+/* ---------- área principal ---------- */
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);min-height:52px}
+header h1{font-size:15px;margin:0;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ib{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:6px;padding:4px 9px;font-size:12px}
+.ib:hover{color:var(--text);border-color:var(--acc)}
+.sp{flex:1}
+.ctx{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.ctx .bar{width:80px;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+.ctx .bar b{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.banner{background:color-mix(in srgb,var(--warn) 15%,transparent);border-bottom:1px solid var(--warn);padding:7px 16px;font-size:13px;display:none;gap:10px;align-items:center}
+
+#chat{flex:1;overflow:auto;padding:24px 20px}
+.wrap{max-width:920px;margin:0 auto}
+.welcome{text-align:center;margin:4vh auto 20px} .welcome h2{margin:0 0 6px;font-size:22px}
+.cats{display:flex;gap:6px;justify-content:center;margin:18px 0 12px;flex-wrap:wrap}
+.cat{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:16px;padding:4px 12px;font-size:12px}
+.cat.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:12px 14px;cursor:pointer;text-align:left;color:var(--text)}
+.card:hover{border-color:var(--acc)} .card b{display:block;font-size:13px;margin-bottom:3px} .card span{font-size:12px;color:var(--muted)}
+
+.msg{margin:0 0 22px}
+.msg.user .bubble{background:var(--panel2);margin-left:auto;width:fit-content;max-width:80%;white-space:pre-wrap;border-radius:12px;padding:9px 14px}
+.bot .bubble{overflow-x:auto}
+.bubble table{border-collapse:collapse;margin:8px 0;font-size:13px}
+.bubble th,.bubble td,.qt th,.qt td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+.bubble th,.qt th{background:var(--panel2)}
+.bubble code{background:var(--code);padding:1px 5px;border-radius:4px}
+.bubble pre{background:var(--code);padding:10px;border-radius:6px;overflow:auto}
+.tools{font-size:12px;color:var(--muted);margin-bottom:6px}
+.tools summary{cursor:pointer;list-style:none} .tools summary::before{content:"⚙ ";color:var(--acc)}
+.tools div{font-family:Consolas,monospace;padding-left:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.err{color:var(--bad)}
+.foot{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--muted);margin-top:6px}
+.foot button{border:0;background:none;color:var(--muted);padding:0;font-size:11px} .foot button:hover{color:var(--text)}
+.typing::after{content:"▍";animation:bl 1s infinite;color:var(--acc)} @keyframes bl{50%{opacity:0}}
+
+.change{border:1px solid var(--s3);border-radius:10px;padding:12px 14px;margin:10px 0;background:color-mix(in srgb,var(--s3) 6%,var(--panel))}
+.change.executada{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 6%,var(--panel))}
+.change.falhou{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 6%,var(--panel))}
+.change.cancelada,.change.expirada{border-color:var(--line);opacity:.75}
+.change h3{margin:0 0 6px;font-size:13px} .change code{background:var(--code);padding:1px 6px;border-radius:4px}
+.change pre{background:var(--code);padding:8px;border-radius:6px;max-height:260px;overflow:auto;font-size:12px;margin:8px 0}
+.acts{display:flex;gap:8px;margin-top:8px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:7px;padding:6px 14px;font-weight:600}
+.btn.sec2{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:400}
+.btn:disabled{opacity:.5}
+
+.quick{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.quick .qh{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.quick .qh b{font-size:13px} .quick .qh input{padding:4px 8px;font-size:12px;width:180px;margin-left:auto}
+.quick .qb{max-height:420px;overflow:auto}
+.qt{border-collapse:collapse;width:100%;font-size:12.5px} .qt th{position:sticky;top:0;cursor:pointer;white-space:nowrap}
+.sev{display:inline-block;padding:0 6px;border-radius:4px;color:#111;font-size:11px;font-weight:600}
+
+/* ---------- composer ---------- */
+.composer{border-top:1px solid var(--line);padding:10px 20px 14px}
+.box{max-width:920px;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:8px 10px}
+.box:focus-within{border-color:var(--acc)}
+.box textarea{width:100%;border:0;background:transparent;resize:none;outline:none;min-height:44px;max-height:200px;padding:4px}
+.tb{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tb select{padding:3px 6px;font-size:12px}
+.pill{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:14px;padding:2px 10px;cursor:pointer;user-select:none}
+.pill input{margin:0} .pill.on{color:var(--text);border-color:var(--acc)}
+.presets{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.presets button{border:0;background:transparent;color:var(--muted);padding:3px 10px;font-size:12px}
+.presets button.on{background:var(--acc);color:#fff}
+#send{margin-left:auto;padding:6px 18px}
+#stop{display:none;background:var(--bad)}
+.hint{max-width:920px;margin:6px auto 0;font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
+@media (max-width:800px){aside{position:fixed;z-index:5;height:100%}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><div class="logo">Z</div>Agente Zabbix</div>
+  <button class="newbtn" onclick="newChat()">＋ Nova conversa</button>
+  <div class="sbscroll">
+    <div class="sec">Consultas rápidas <span class="zero" title="Vão direto ao Zabbix, sem usar o Claude">0 tokens</span></div>
+    <div class="qfil">
+      <input id="qhost" placeholder="Filtrar host (opcional)">
+      <select id="qsev" title="Severidade mínima">
+        <option value="0">Todas sev.</option><option value="2" selected>≥ Atenção</option>
+        <option value="3">≥ Média</option><option value="4">≥ Alta</option><option value="5">Desastre</option></select>
+      <select id="qhours" title="Período (eventos)">
+        <option value="1">1 hora</option><option value="6">6 horas</option><option value="24" selected>24 horas</option>
+        <option value="72">3 dias</option><option value="168">7 dias</option></select>
+    </div>
+    <button class="qbtn" onclick="quick('problems')"><i>🔥</i>Problemas ativos</button>
+    <button class="qbtn" onclick="quick('unavailable')"><i>📡</i>Hosts indisponíveis</button>
+    <button class="qbtn" onclick="quick('events')"><i>🕒</i>Eventos do período</button>
+    <button class="qbtn" onclick="quick('maintenance')"><i>🔧</i>Hosts em manutenção</button>
+    <button class="qbtn" onclick="quick('hosts')"><i>🖥</i>Inventário de hosts</button>
+    <button class="qbtn" onclick="quick('changes')"><i>📝</i>Alterações feitas pelo agente</button>
+
+    <div class="sec">Conversas <button class="ib" style="padding:0 6px" onclick="clearAll()" title="Apagar histórico local">limpar</button></div>
+    <div id="convs"></div>
+  </div>
+  <div class="sbfoot">
+    <div id="stZ"><span class="dot"></span>Zabbix…</div>
+    <div id="stC"><span class="dot"></span>Claude…</div>
+    <div id="stW"></div>
+    <div style="display:flex;gap:6px;margin-top:4px">
+      <button class="ib" onclick="toggleTheme()">◐ Tema</button>
+      <button class="ib" onclick="showTips()">💡 Economia</button>
+    </div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <button class="ib" onclick="document.body.classList.toggle('nosb')" title="Mostrar/ocultar menu">☰</button>
+    <h1 id="title">Nova conversa</h1>
+    <span class="sp"></span>
+    <div class="ctx" title="Tamanho do contexto enviado a cada pergunta nesta conversa"><span id="ctxt">contexto —</span><div class="bar"><b id="ctxb"></b></div></div>
+    <span class="muted" id="totals"></span>
+    <button class="ib" onclick="exportMd()" title="Baixar conversa em Markdown">⇩ Exportar</button>
+  </header>
+  <div class="banner" id="banner">⚠ <span id="bannerTxt"></span><button class="btn sec2" onclick="summarizeAndNew()">Resumir e começar nova</button><button class="btn sec2" onclick="newChat()">Nova conversa</button></div>
+  <div id="chat"><div class="wrap" id="msgs"></div></div>
+  <div class="composer">
+    <div class="box">
+      <textarea id="q" rows="1" placeholder="Pergunte ou peça uma alteração no Zabbix…"></textarea>
+      <div class="tb">
+        <div class="presets" id="presets" title="Perfis prontos">
+          <button data-p="eco">⚡ Econômico</button><button data-p="bal">⚖ Equilibrado</button><button data-p="deep">🧠 Profundo</button>
+        </div>
+        <select id="model" title="Modelo"><option value="haiku">Haiku (rápido/barato)</option><option value="sonnet">Sonnet</option><option value="opus">Opus (mais capaz)</option></select>
+        <select id="effort" title="Esforço de raciocínio"><option value="low">Esforço baixo</option><option value="medium">Esforço médio</option><option value="high">Esforço alto</option></select>
+        <label class="pill" id="concisePill" title="Pede respostas curtas e menos consultas"><input type="checkbox" id="concise">Resumido</label>
+        <button class="btn" id="send" onclick="send()">Enviar</button>
+        <button class="btn" id="stop" onclick="stop()">■ Parar</button>
+      </div>
+    </div>
+    <div class="hint"><span>Enter envia · Shift+Enter quebra linha · Esc para</span><span id="hintR"></span></div>
+  </div>
+</main>
+
+<script>
+/* ================= utilidades ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+if(window.marked){marked.use({renderer:{html(t){return esc(typeof t==='string'?t:t.text)}}});}
+// o texto do modelo pode repetir dados vindos do Zabbix: sanitiza e não carrega imagens externas
+if(window.DOMPurify)DOMPurify.addHook('afterSanitizeAttributes',n=>{if(n.tagName==='A'){n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');}});
+const md=s=>window.marked&&window.DOMPurify
+  ?DOMPurify.sanitize(marked.parse(s||''),{FORBID_TAGS:['img','picture','source','video','audio','style','form','input','button','svg','math'],FORBID_ATTR:['style','background','poster']})
+  :'<pre>'+esc(s)+'</pre>';
+const fmtK=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1)+'k':String(n||0);
+const uid=()=>Math.random().toString(16).slice(2,10)+Date.now().toString(16);
+const SEVC=['--s0','--s1','--s2','--s3','--s4','--s5'];
+const SEVN={'Não classificada':0,'Informação':1,'Atenção':2,'Média':3,'Alta':4,'Desastre':5};
+const CTX_WARN=40000, CTX_MAX=120000;
+
+/* ================= estado ================= */
+let convs=JSON.parse(localStorage.getItem('zbx_convs')||'[]');
+let cur=null, busy=false, reqId=null;
+const settings=Object.assign({model:'sonnet',effort:'medium',concise:false},JSON.parse(localStorage.getItem('zbx_settings')||'{}'));
+function save(){
+  // tabelas grandes de consultas rápidas ficam guardadas só até 300 linhas (o navegador tem ~5 MB)
+  const slim=convs.slice(0,60).map(c=>({...c,msgs:c.msgs.map(m=>m.role==='quick'&&m.rows&&m.rows.length>300
+    ?{...m,rows:m.rows.slice(0,300),label:m.label.replace(/ \(salvo:.*\)$/,'')+` (salvo: 300 de ${m.rows.length})`}:m)}));
+  for(let n=slim.length;n>0;n=Math.floor(n/2)){
+    try{localStorage.setItem('zbx_convs',JSON.stringify(slim.slice(0,n)));return;}catch(e){}
+  }
+}
+const saveSettings=()=>localStorage.setItem('zbx_settings',JSON.stringify(settings));
+
+/* ================= sugestões ================= */
+const SUG={
+ 'Diagnóstico':[['Resumo do ambiente','Resuma os problemas ativos por severidade e destaque o que é mais urgente'],
+   ['Causa provável','Analise o problema mais grave ativo agora: causa provável e próximos passos'],
+   ['Host específico','Faça um diagnóstico completo do host ...: problemas, CPU, memória, disco e rede'],
+   ['Ruído','Quais triggers mais dispararam nas últimas 24h? Há alertas oscilando (flapping)?']],
+ 'Capacidade':[['Discos','Quais hosts estão com disco acima de 85%?'],
+   ['CPU e memória','Liste os hosts com maior uso de CPU e memória agora'],
+   ['Tendência','Analise a tendência de uso de disco do host ... nas últimas 24h'],
+   ['Sem coleta','Há itens não suportados ou sem dados recentes no host ...?']],
+ 'Relatórios':[['Últimas 24h','Monte um relatório das últimas 24h: problemas novos, resolvidos e ainda abertos'],
+   ['Por grupo','Quantos problemas ativos existem por grupo de hosts?'],
+   ['Top hosts','Quais 10 hosts tiveram mais eventos de problema nos últimos 7 dias?'],
+   ['Inventário','Quantos hosts monitorados existem por grupo e quantos estão desabilitados?']],
+ 'Alterações':[['Reconhecer','Reconheça o problema ... no host ... com o comentário "..."'],
+   ['Manutenção','Crie uma manutenção de 2 horas a partir de agora para o host ...'],
+   ['Ajustar trigger','Altere a severidade da trigger ... do host ... para Alta'],
+   ['Macro','Crie a macro {$...} com valor ... no host ...']],
+};
+let cat='Diagnóstico';
+function welcome(){
+  $('msgs').innerHTML=`<div class="welcome"><h2>Como posso ajudar no monitoramento?</h2>
+   <div class="muted">Pergunte em linguagem natural. Use as <b>Consultas rápidas</b> ao lado para listas simples, sem gastar tokens.</div>
+   <div class="cats">${Object.keys(SUG).map(c=>`<button class="cat ${c===cat?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
+   <div class="cards">${SUG[cat].map(([t,q])=>`<button class="card" data-q="${esc(q)}"><b>${esc(t)}</b><span>${esc(q)}</span></button>`).join('')}</div></div>`;
+}
+$('msgs').addEventListener('click',e=>{
+  const c=e.target.closest('.cat'); if(c){cat=c.dataset.c;welcome();return;}
+  const k=e.target.closest('.card'); if(k){$('q').value=k.dataset.q;autosize();$('q').focus();
+    const i=$('q').value.indexOf('...'); if(i>=0) $('q').setSelectionRange(i,i+3);}
+});
+
+/* ================= configurações / perfis ================= */
+const PRESETS={eco:{model:'haiku',effort:'low',concise:true},bal:{model:'sonnet',effort:'medium',concise:false},deep:{model:'opus',effort:'high',concise:false}};
+function applySettings(){
+  $('model').value=settings.model;$('effort').value=settings.effort;$('concise').checked=settings.concise;
+  $('concisePill').classList.toggle('on',settings.concise);
+  document.querySelectorAll('#presets button').forEach(b=>{const p=PRESETS[b.dataset.p];
+    b.classList.toggle('on',p.model===settings.model&&p.effort===settings.effort&&p.concise===settings.concise);});
+  $('hintR').textContent={haiku:'Haiku: ideal para consultas simples',sonnet:'Sonnet: bom equilíbrio',opus:'Opus: análises complexas, consome mais'}[settings.model];
+}
+$('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;Object.assign(settings,PRESETS[b.dataset.p]);saveSettings();applySettings();};
+$('model').onchange=e=>{settings.model=e.target.value;saveSettings();applySettings();};
+$('effort').onchange=e=>{settings.effort=e.target.value;saveSettings();applySettings();};
+$('concise').onchange=e=>{settings.concise=e.target.checked;saveSettings();applySettings();};
+function toggleTheme(){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('zbx_theme',t);}
+document.documentElement.dataset.theme=localStorage.getItem('zbx_theme')||'dark';
+
+/* ================= conversas ================= */
+function newChat(){if(busy)return;cur=null;$('title').textContent='Nova conversa';welcome();renderConvs();updateCtx();$('q').focus();}
+function openConv(id){if(busy)return;cur=convs.find(c=>c.id===id);if(!cur)return;$('title').textContent=cur.title;
+  $('msgs').innerHTML='';cur.msgs.forEach(m=>renderMsg(m));renderConvs();updateCtx();scrollEnd();}
+function delConv(id,e){e.stopPropagation();convs=convs.filter(c=>c.id!==id);save();if(cur&&cur.id===id)newChat();else renderConvs();}
+function clearAll(){if(confirm('Apagar todo o histórico local de conversas?')){convs=[];save();newChat();}}
+function renderConvs(){
+  $('convs').innerHTML=convs.length?convs.map(c=>`<div class="conv ${cur&&cur.id===c.id?'on':''}" onclick="openConv('${c.id}')">
+    <span title="${esc(c.title)}">${esc(c.title)}</span><button class="x" onclick="delConv('${c.id}',event)">✕</button></div>`).join('')
+    :'<div class="muted" style="padding:4px 8px">Nenhuma conversa ainda</div>';
+}
+function ensureConv(firstQ){
+  if(cur) return cur;
+  cur={id:uid(),title:firstQ.slice(0,60),sessionId:null,msgs:[],notes:[],tokens:{in:0,out:0},lastCtx:0,updated:Date.now()};
+  convs.unshift(cur);$('title').textContent=cur.title;$('msgs').innerHTML='';renderConvs();return cur;
+}
+function updateCtx(){
+  const n=cur?cur.lastCtx:0;
+  $('ctxt').textContent=n?`contexto ${fmtK(n)}`:'contexto —';
+  const b=$('ctxb');b.style.width=Math.min(100,n/CTX_MAX*100)+'%';
+  b.style.background=n>CTX_WARN*1.5?'var(--bad)':n>CTX_WARN?'var(--warn)':'var(--ok)';
+  $('totals').textContent=cur&&cur.tokens.in?`Σ ${fmtK(cur.tokens.in)} ↑ · ${fmtK(cur.tokens.out)} ↓`:'';
+  const show=n>CTX_WARN;$('banner').style.display=show?'flex':'none';
+  if(show)$('bannerTxt').textContent=`Conversa longa: cada pergunta reenvia ~${fmtK(n)} tokens de contexto. Começar outra conversa economiza.`;
+}
+
+/* ================= renderização de mensagens ================= */
+function scrollEnd(){$('chat').scrollTop=$('chat').scrollHeight;}
+function renderMsg(m){
+  const d=document.createElement('div');d.className='msg '+(m.role==='user'?'user':'bot');
+  if(m.role==='user'){d.innerHTML=`<div class="bubble">${esc(m.text)}</div>`;}
+  else if(m.role==='quick'){d.appendChild(quickBlock(m));}
+  else{
+    d.innerHTML=`<details class="tools" ${m.tools&&m.tools.length?'':'hidden'}><summary>${m.tools?m.tools.length:0} consulta(s) ao Zabbix</summary>${(m.tools||[]).map(t=>`<div title="${esc(t)}">${esc(t)}</div>`).join('')}</details>
+      <div class="bubble">${m.error?`<pre class="err">${esc(m.error)}</pre>`:''}${md(m.text)}</div><div class="changes"></div><div class="foot"></div>`;
+    (m.changes||[]).forEach(c=>{const el=document.createElement('div');d.querySelector('.changes').appendChild(el);renderChange(el,c,m);
+      if(c.status==='pendente')fetch('/api/changes/'+c.id).then(r=>r.ok?r.json():null).then(x=>{if(x){Object.assign(c,x);renderChange(el,c,m);save();}});});
+    renderFoot(d.querySelector('.foot'),m);
+  }
+  $('msgs').appendChild(d);return d;
+}
+function renderFoot(f,m){
+  const u=m.usage;
+  f.innerHTML=(u?`<span title="tokens de entrada (contexto) / saída">↑ ${fmtK(u.input)}${u.cached?` (${Math.round(u.cached/u.input*100)}% cache)`:''} · ↓ ${fmtK(u.output)}</span><span>${(u.duration_ms/1000).toFixed(1)}s</span>`:'')
+    +(m.model?`<span>${esc(m.model.replace('claude-',''))}</span>`:'')
+    +(m.text?`<button onclick="copyTxt(this)">⧉ Copiar</button>`:'');
+  const b=f.querySelector('button'); if(b) b._t=m.text;
+}
+function copyTxt(b){navigator.clipboard.writeText(b._t);b.textContent='✓ Copiado';setTimeout(()=>b.textContent='⧉ Copiar',1500);}
+
+/* ================= cartões de alteração ================= */
+const ST={pendente:'⚠ Aguardando sua confirmação',executada:'✔ Executada',falhou:'✖ Falhou',cancelada:'Cancelada',expirada:'Expirada (não confirmada a tempo)',executando:'Executando…'};
+function renderChange(el,c,m){
+  el.className='change '+c.status;
+  let h=`<h3>${ST[c.status]||c.status} · <code>${esc(c.method)}</code> <span class="muted">#${esc(c.id)}</span></h3><div>${esc(c.summary)}</div>
+    <details${c.status==='pendente'?' open':''}><summary class="muted">Parâmetros enviados à API</summary><pre>${esc(JSON.stringify(c.params,null,2))}</pre></details>`;
+  if(c.status==='executada') h+=`<details><summary class="muted">Retorno do Zabbix</summary><pre>${esc(JSON.stringify(c.result,null,2))}</pre></details>`;
+  if(c.status==='falhou') h+=`<pre class="err">${esc(c.error)}</pre><div class="acts"><button class="btn sec2 fix">↻ Pedir correção ao agente</button></div>`;
+  if(c.status==='pendente') h+=`<div class="acts"><button class="btn yes">Confirmar e executar</button><button class="btn sec2 no">Cancelar</button></div>`;
+  el.innerHTML=h;
+  if(c.status==='pendente'){el.querySelector('.yes').onclick=()=>act(el,c,m,'confirm');el.querySelector('.no').onclick=()=>act(el,c,m,'cancel');}
+  if(c.status==='falhou')el.querySelector('.fix').onclick=e=>{e.target.disabled=true;
+    $('q').value=`A alteração #${c.id} (${c.method}) falhou. Corrija os parâmetros com base no erro e proponha novamente.`;send();};
+}
+async function act(el,c,m,what){
+  if(what==='confirm'&&c.method.endsWith('.delete')&&!confirm(`Confirma a EXCLUSÃO (${c.method})?\n\n${c.summary}`))return;
+  el.querySelectorAll('button').forEach(b=>b.disabled=true);
+  const r=await fetch(`/api/changes/${c.id}/${what}`,{method:'POST'});const data=await r.json();
+  if(!r.ok){el.insertAdjacentHTML('beforeend',`<pre class="err">${esc(data.detail||r.status)}</pre>`);return;}
+  Object.assign(c,data);renderChange(el,c,m);
+  const res=data.status==='executada'?'executada com sucesso. Retorno: '+JSON.stringify(data.result):data.status==='falhou'?'FALHOU. Erro: '+data.error:data.status;
+  (cur.notes=cur.notes||[]).push(`[Sistema] O usuário ${what==='confirm'?'confirmou':'cancelou'} a alteração #${c.id} (${c.method}): ${res}`);
+  save();$('q').placeholder='Resultado registrado: será informado ao agente na próxima mensagem…';
+}
+
+/* ================= consultas rápidas (sem IA) ================= */
+const QN={problems:'Problemas ativos',unavailable:'Hosts indisponíveis',events:'Eventos do período',maintenance:'Hosts em manutenção',hosts:'Inventário de hosts',changes:'Alterações feitas pelo agente'};
+async function quick(name){
+  if(busy)return;
+  const p=new URLSearchParams({min_severity:$('qsev').value,host:$('qhost').value.trim(),hours:$('qhours').value});
+  const label=QN[name]+($('qhost').value.trim()?` · host "${$('qhost').value.trim()}"`:'')+(name==='events'?` · ${$('qhours').selectedOptions[0].text}`:'')+(['problems','events'].includes(name)?` · ${$('qsev').selectedOptions[0].text}`:'');
+  ensureConv(label);
+  const m={role:'quick',name,label,rows:null,error:null,ts:new Date().toLocaleString('pt-BR')};
+  const d=renderMsg(m);d.querySelector('.qb').innerHTML='<div class="muted" style="padding:12px">Consultando o Zabbix…</div>';scrollEnd();
+  const r=await fetch('/api/quick/'+name+'?'+p).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
+  if(r.ok)m.rows=r.rows;else m.error=r.error;
+  cur.msgs.push(m);cur.updated=Date.now();save();d.replaceWith(renderMsg(m));scrollEnd();
+}
+function quickBlock(m){
+  const w=document.createElement('div');w.className='quick';
+  w.innerHTML=`<div class="qh"><b>📋 ${esc(m.label)}</b><span class="muted">${m.rows?m.rows.length+' linha(s) · ':''}${esc(m.ts||'')} · sem IA</span>
+    <input placeholder="Filtrar…"><button class="ib csv">⇩ CSV</button><button class="ib ask" title="Pede ao agente uma análise">✨ Analisar com IA</button></div><div class="qb"></div>`;
+  const qb=w.querySelector('.qb');let sortK=null,sortD=1;
+  const draw=()=>{
+    if(m.error){qb.innerHTML=`<pre class="err" style="padding:10px">${esc(m.error)}</pre>`;return;}
+    if(!m.rows){return;}
+    if(!m.rows.length){qb.innerHTML='<div class="muted" style="padding:12px">Nenhum resultado 🎉</div>';return;}
+    const f=w.querySelector('input').value.toLowerCase();const cols=Object.keys(m.rows[0]);
+    let rows=m.rows.filter(r=>!f||cols.some(c=>String(r[c]??'').toLowerCase().includes(f)));
+    if(sortK)rows=[...rows].sort((a,b)=>String(a[sortK]??'').localeCompare(String(b[sortK]??''),'pt',{numeric:true})*sortD);
+    qb.innerHTML=`<table class="qt"><tr>${cols.map(c=>`<th data-k="${c}">${esc(c)}${sortK===c?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr>${rows.map(r=>`<tr>${cols.map(c=>{
+      let v=r[c];if(typeof v==='boolean')v=v?'✔':'';
+      if(c==='severidade'&&SEVN[v]!==undefined)return`<td><span class="sev" style="background:var(${SEVC[SEVN[v]]})">${esc(v)}</span></td>`;
+      if(c==='tipo')return`<td style="color:var(${v==='PROBLEMA'?'--bad':'--ok'})">${esc(v)}</td>`;
+      return`<td>${esc(v)}</td>`;}).join('')}</tr>`).join('')}</table>`;
+  };
+  w.querySelector('input').oninput=draw;
+  qb.onclick=e=>{const th=e.target.closest('th');if(th){sortD=sortK===th.dataset.k?-sortD:1;sortK=th.dataset.k;draw();}};
+  w.querySelector('.csv').onclick=()=>{if(!m.rows||!m.rows.length)return;const cols=Object.keys(m.rows[0]);
+    const csv=[cols.join(';'),...m.rows.map(r=>cols.map(c=>`"${String(r[c]??'').replace(/"/g,'""')}"`).join(';'))].join('\r\n');
+    dl('﻿'+csv,`${m.name}.csv`,'text/csv');};
+  w.querySelector('.ask').onclick=()=>{$('q').value=`Analise: ${m.label}. Destaque o que é mais crítico, padrões e próximos passos.`;autosize();$('q').focus();};
+  draw();return w;
+}
+
+/* ================= envio ao Claude ================= */
+function autosize(){const t=$('q');t.style.height='auto';t.style.height=Math.min(200,t.scrollHeight)+'px';}
+$('q').addEventListener('input',autosize);
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&busy)stop();});
+function setBusy(b){busy=b;$('send').style.display=b?'none':'';$('stop').style.display=b?'inline-block':'none';}
+async function stop(){if(reqId)await fetch(`/api/chat/${reqId}/stop`,{method:'POST'});}
+
+async function send(override){
+  const q=(override??$('q').value).trim();if(!q||busy)return;
+  $('q').value='';autosize();$('q').placeholder='Pergunte ou peça uma alteração no Zabbix…';
+  const c=ensureConv(q);
+  const um={role:'user',text:q};c.msgs.push(um);renderMsg(um);
+  const m={role:'bot',text:'',tools:[],changes:[],usage:null,model:null};
+  const d=renderMsg(m);const bub=d.querySelector('.bubble'),tools=d.querySelector('.tools'),chg=d.querySelector('.changes');
+  bub.innerHTML='<span class="muted typing">Pensando</span>';scrollEnd();
+  const message=(c.notes&&c.notes.length?c.notes.join('\n')+'\n\n':'')+q;c.notes=[];
+  reqId=uid();setBusy(true);
+  try{
+    const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message,session_id:c.sessionId,model:settings.model,effort:settings.effort,concise:settings.concise,req_id:reqId})});
+    const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const {value,done}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let i;while((i=buf.indexOf('\n\n'))>=0){
+        const line=buf.slice(0,i);buf=buf.slice(i+2);if(!line.startsWith('data: '))continue;
+        const ev=JSON.parse(line.slice(6));
+        if(ev.type==='session'){c.sessionId=ev.session_id;m.model=ev.model;}
+        else if(ev.type==='delta'){m.text+=ev.text;bub.innerHTML=md(m.text);bub.classList.add('typing');}
+        else if(ev.type==='tool'){const t=`${ev.name}(${JSON.stringify(ev.input)})`;m.tools.push(t);tools.hidden=false;
+          tools.querySelector('summary').textContent=`${m.tools.length} consulta(s) ao Zabbix`;tools.insertAdjacentHTML('beforeend',`<div title="${esc(t)}">${esc(t)}</div>`);
+          if(!m.text)bub.innerHTML=`<span class="muted typing">Consultando ${esc(ev.name)}</span>`;else m.text+='\n\n';}
+        else if(ev.type==='pending'){m.changes.push(ev.change);const el=document.createElement('div');chg.appendChild(el);renderChange(el,ev.change,m);}
+        else if(ev.type==='tool_error'){m.tools.push('✖ '+ev.text);}
+        else if(ev.type==='done'){c.sessionId=ev.session_id||c.sessionId;if(!m.text&&ev.result)m.text=ev.result;
+          if(ev.is_error)m.error=ev.result||'Erro';m.usage=ev.usage;
+          if(ev.usage){c.lastCtx=ev.usage.input/Math.max(1,ev.usage.turns||1);c.tokens.in+=ev.usage.input;c.tokens.out+=ev.usage.output;}}
+        else if(ev.type==='stopped'){m.text+=(m.text?'\n\n':'')+'_⏹ Interrompido pelo usuário._';}
+        else if(ev.type==='error'){m.error=ev.text;}
+        if(ev.type!=='delta')scrollEnd();else if($('chat').scrollHeight-$('chat').scrollTop-$('chat').clientHeight<200)scrollEnd();
+      }
+    }
+  }catch(err){m.error=String(err);}
+  bub.classList.remove('typing');
+  bub.innerHTML=(m.error?`<pre class="err">${esc(m.error)}</pre>`:'')+md(m.text||(m.error?'':'(sem resposta)'));
+  renderFoot(d.querySelector('.foot'),m);
+  c.msgs.push(m);c.updated=Date.now();convs=[c,...convs.filter(x=>x.id!==c.id)];save();renderConvs();updateCtx();
+  setBusy(false);reqId=null;$('q').focus();
+}
+
+/* economia: resume a conversa atual e continua numa nova, com contexto pequeno */
+async function summarizeAndNew(){
+  if(!cur||busy)return;
+  const old=cur;
+  await send('Resuma esta conversa em até 12 linhas para continuar em uma nova sessão: fatos do ambiente descobertos (hosts, IDs, valores), decisões tomadas, alterações feitas e pendências. Sem consultar o Zabbix.');
+  const last=old.msgs[old.msgs.length-1];if(!last||!last.text)return;
+  cur=null;const c=ensureConv('↪ '+old.title.replace(/^↪ /,''));
+  c.notes=['[Sistema] Contexto resumido da conversa anterior:\n'+last.text];
+  const info={role:'bot',text:'**Nova conversa iniciada com o resumo da anterior** (o resumo será enviado junto com a sua próxima pergunta).\n\n'+last.text,tools:[],changes:[]};
+  c.msgs.push(info);$('msgs').innerHTML='';renderMsg(info);save();renderConvs();updateCtx();
+}
+
+/* ================= exportar / dicas ================= */
+function dl(content,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();}
+function exportMd(){
+  if(!cur)return;
+  const out=[`# ${cur.title}`,''];
+  cur.msgs.forEach(m=>{
+    if(m.role==='user')out.push(`## 🧑 ${m.text}`,'');
+    else if(m.role==='quick'){out.push(`## 📋 ${m.label}`,'');if(m.rows&&m.rows.length){const c=Object.keys(m.rows[0]);
+      out.push('|'+c.join('|')+'|','|'+c.map(()=>'---').join('|')+'|',...m.rows.map(r=>'|'+c.map(k=>String(r[k]??'').replace(/\|/g,'/')).join('|')+'|'),'');}}
+    else{out.push(m.text||'','');(m.changes||[]).forEach(c=>out.push(`> Alteração #${c.id} \`${c.method}\`: **${c.status}** — ${c.summary}`,''));}
+  });
+  dl(out.join('\n'),cur.title.replace(/[^\w\- ]+/g,'').slice(0,40)+'.md','text/markdown');
+}
+function showTips(){
+  ensureConv('Dicas de economia');
+  const m={role:'bot',tools:[],changes:[],text:`### 💡 Como economizar tokens
+1. **Consultas rápidas (menu lateral)** — listas de problemas, eventos, hosts e manutenções vêm direto do Zabbix: **0 tokens**.
+2. **Perfil ⚡ Econômico** (Haiku + esforço baixo + resumido) para perguntas simples; deixe 🧠 Profundo para análises difíceis.
+3. **Seja específico**: "disco do host X" gasta muito menos que "como está o ambiente?" (que obriga a ler tudo).
+4. **Conversas curtas**: cada pergunta reenvia todo o histórico. Quando a barra de contexto ficar amarela, use **Resumir e começar nova**.
+5. **Uma tarefa por conversa**: assuntos diferentes → conversas diferentes.
+
+Já aplicado automaticamente: prompt de sistema enxuto (~3 mil tokens a menos por chamada), respostas das ferramentas em tabela compacta (~45% menores) e com limite de tamanho, sem ferramentas/skills desnecessárias do Claude Code.`};
+  cur.msgs.push(m);renderMsg(m);save();scrollEnd();
+}
+
+/* ================= status ================= */
+fetch('/api/status').then(r=>r.json()).then(s=>{
+  $('stZ').innerHTML=`<span class="dot ${s.zabbix_version?'ok':'bad'}"></span>Zabbix ${esc(s.zabbix_version||'sem conexão')} · ${esc(s.zabbix_mode)}`;
+  $('stZ').title=s.zabbix_error||'';
+  $('stC').innerHTML=`<span class="dot ${s.claude_version?'ok':'bad'}"></span>${esc(s.claude_version||'Claude CLI indisponível')}`;
+  $('stW').innerHTML=s.write_enabled?'✎ Alterações habilitadas (com confirmação)':'🔒 Somente leitura';
+});
+
+applySettings();renderConvs();welcome();updateCtx();$('q').focus();
+</script>
+</body>
+</html>
