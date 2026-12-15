@@ -11,6 +11,12 @@ Navegador → Zabbix (módulo PHP) → agent_service.py (127.0.0.1:8010) → Cla
 - O histórico de conversas fica no navegador de cada usuário.
 - O app standalone (`app.py`) continua funcionando como antes.
 
+<img src="../docs/modulo-zabbix-inicio.jpg" alt="Agente Claude dentro do menu Monitoramento do Zabbix" width="900">
+
+<img src="../docs/modulo-zabbix-problemas.jpg" alt="Consulta rápida de problemas ativos dentro do Zabbix (nomes de hosts trocados por exemplos)" width="900">
+
+_Os nomes de hosts e as descrições da tabela foram trocados por exemplos._
+
 ## Instalação (no servidor do frontend)
 
 ### 1. Serviço Python

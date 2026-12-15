@@ -83,6 +83,8 @@ Regras (`.env`): `ZABBIX_ALLOW_WRITE` liga/desliga (desligado no `.env.example`)
 
 Há também um [módulo para o frontend do Zabbix 7.0](zabbix_module/README.md), com o login e as permissões do próprio Zabbix.
 
+<img src="docs/modulo-zabbix-inicio.jpg" alt="Agente Claude dentro do menu Monitoramento do Zabbix" width="900">
+
 ## Segurança
 
 - A interface **não tem login**. Por padrão escuta só em `127.0.0.1`, recusa cabeçalhos `Host` desconhecidos e `POST` vindos de outra origem.
