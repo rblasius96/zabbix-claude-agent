@@ -1,0 +1,19 @@
+{
+	"manifest_version": 2.0,
+	"id": "claude_agent",
+	"name": "Agente Claude",
+	"namespace": "ClaudeAgent",
+	"version": "1.0",
+	"author": "Agente Zabbix + Claude",
+	"description": "Chat com o Claude sobre o ambiente monitorado, com alterações sob confirmação.",
+	"actions": {
+		"claude.agent.view": {
+			"class": "AgentView",
+			"view": "claude.agent.view"
+		},
+		"claude.agent.api": {
+			"class": "AgentApi",
+			"layout": "layout.json"
+		}
+	}
+}

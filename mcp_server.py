@@ -181,7 +181,7 @@ def get_change_status(change_id: str) -> str:
     """Consulta o status de uma alteração proposta (pendente, executada, falhou, cancelada, expirada)
     e o resultado retornado pelo Zabbix."""
     import changes
-    return _safe(lambda: changes.load(change_id))
+    return _safe(lambda: changes.load_owned(change_id, changes.current_owner()))
 
 
 if __name__ == "__main__":

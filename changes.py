@@ -67,12 +67,25 @@ def _audit(ch: dict, event: str) -> None:
                            ensure_ascii=False, default=str) + "\n")
 
 
+def current_owner() -> str | None:
+    """Usuário do Zabbix dono da proposta (definido pelo módulo do frontend; None no app standalone)."""
+    return os.getenv("AGENT_USER_ID") or None
+
+
+def load_owned(cid: str, owner: str | None) -> dict:
+    ch = load(cid)
+    if ch.get("owner") != owner:
+        raise KeyError(f"Alteração {cid} não encontrada")
+    return ch
+
+
 def create(method: str, params: Any, summary: str) -> dict:
     if not writes_enabled():
         raise PermissionError("Alterações estão desabilitadas (ZABBIX_ALLOW_WRITE=false).")
     validate_method(method)
     ch = {"id": uuid.uuid4().hex[:8], "method": method, "params": params, "summary": summary,
-          "status": "pendente", "created": time.time(), "result": None, "error": None}
+          "status": "pendente", "created": time.time(), "result": None, "error": None,
+          "owner": current_owner()}
     _save(ch)
     _audit(ch, "proposta")
     return ch
@@ -89,18 +102,18 @@ def load(cid: str) -> dict:
     return ch
 
 
-def confirm(cid: str) -> dict:
+def confirm(cid: str, owner: str | None = None, client=None) -> dict:
     """Executa a alteração (chamado apenas pelo servidor web, após clique do usuário)."""
     from zabbix_client import get_write_client
     with _lock:
-        ch = load(cid)
+        ch = load_owned(cid, owner)
         if ch["status"] != "pendente":
             raise ValueError(f"Alteração {cid} não está pendente (status: {ch['status']})")
         validate_method(ch["method"])  # revalida com a configuração atual
         ch["status"] = "executando"
         _save(ch)
     try:
-        ch["result"] = get_write_client().call(ch["method"], ch["params"])
+        ch["result"] = (client or get_write_client()).call(ch["method"], ch["params"])
         ch["status"] = "executada"
     except Exception as e:  # noqa: BLE001
         ch["error"] = str(e)
@@ -111,7 +124,7 @@ def confirm(cid: str) -> dict:
     return ch
 
 
-def recent(n: int = 50) -> list[dict]:
+def recent(n: int = 50, owner: str | None = None) -> list[dict]:
     """Últimas alterações (estado mais recente de cada uma), a partir do audit.jsonl."""
     if not AUDIT.exists():
         return []
@@ -121,6 +134,8 @@ def recent(n: int = 50) -> list[dict]:
             e = json.loads(line)
         except ValueError:
             continue
+        if e.get("owner") != owner:
+            continue
         latest.pop(e["id"], None)
         latest[e["id"]] = e
     rows = list(latest.values())[-n:][::-1]
@@ -128,9 +143,9 @@ def recent(n: int = 50) -> list[dict]:
              "resumo": (e.get("summary") or "")[:160], "erro": (e.get("error") or "")[:200]} for e in rows]
 
 
-def cancel(cid: str) -> dict:
+def cancel(cid: str, owner: str | None = None) -> dict:
     with _lock:
-        ch = load(cid)
+        ch = load_owned(cid, owner)
         if ch["status"] != "pendente":
             raise ValueError(f"Alteração {cid} não está pendente (status: {ch['status']})")
         ch["status"] = "cancelada"

@@ -169,9 +169,11 @@ def _usage(ev: dict) -> dict:
     }
 
 
-def _run_claude(body: ChatIn):
+def _run_claude(body: ChatIn, extra_env: dict[str, str] | None = None):
     env = os.environ.copy()
-    env.pop("ANTHROPIC_API_KEY", None)        # garante uso do login da conta, não de API key
+    if os.getenv("CLAUDE_USE_API_KEY", "false").lower() != "true":
+        env.pop("ANTHROPIC_API_KEY", None)    # garante uso do login da conta, não de API key
+    env.update(extra_env or {})
     env["PYTHONIOENCODING"] = "utf-8"
     try:
         proc = subprocess.Popen(
@@ -265,9 +267,9 @@ def stop(req_id: str):
 # ---------------------------------------------------------------------
 # Consultas rápidas: direto no Zabbix, SEM IA (0 tokens)
 # ---------------------------------------------------------------------
-def _quick(name: str, p: dict):
+def _quick(name: str, p: dict, client=None, owner: str | None = None):
     from zabbix_client import get_client
-    c = get_client()
+    c = client or get_client()
     sev = int(p.get("min_severity", 2))
     if name == "problems":
         rows = c.get_problems(min_severity=sev, host=p.get("host") or None, limit=3000)
@@ -286,7 +288,7 @@ def _quick(name: str, p: dict):
                  "interfaces": ", ".join(filter(None, h["interfaces"])), "grupos": ", ".join(h["grupos"])}
                 for h in c.get_hosts(search=p.get("host") or None, limit=1000)]
     if name == "changes":
-        return changes.recent(100)
+        return changes.recent(100, owner)
     raise HTTPException(404, "Consulta desconhecida")
 
 

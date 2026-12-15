@@ -79,6 +79,10 @@ flowchart LR
 
 Regras (`.env`): `ZABBIX_ALLOW_WRITE` liga/desliga (desligado no `.env.example`); `ZABBIX_WRITE_TOKEN` permite um token de escrita separado; `ZABBIX_WRITE_DENY` bloqueia prefixos (padrão: usuários, perfis, tokens, autenticação, configurações globais, scripts e ações); propostas expiram em `ZABBIX_CHANGE_TTL_MIN` minutos. Alterações sempre via API, mesmo no modo `db`. Histórico completo em `changes/audit.jsonl` (e na auditoria do próprio Zabbix).
 
+## Dentro do Zabbix
+
+Há também um [módulo para o frontend do Zabbix 7.0](zabbix_module/README.md), com o login e as permissões do próprio Zabbix.
+
 ## Segurança
 
 - A interface **não tem login**. Por padrão escuta só em `127.0.0.1`, recusa cabeçalhos `Host` desconhecidos e `POST` vindos de outra origem.

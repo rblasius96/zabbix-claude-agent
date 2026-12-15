@@ -11,3 +11,7 @@ mcp.json
 
 # Propostas e auditoria de alterações: contém dados reais do Zabbix
 changes/
+sessions.json
+
+# Configuração local do módulo do Zabbix (contém a chave do serviço)
+zabbix_module/claude_agent/config.php
